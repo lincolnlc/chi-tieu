@@ -7,3 +7,6 @@ kiem-thu/ra/
 *.jks
 *.p12
 *.keystore
+gia/
+anh/
+__pycache__/

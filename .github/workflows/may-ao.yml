@@ -1,0 +1,55 @@
+name: Thử trên máy ảo
+
+on:
+  push:
+    branches: [thu-may-ao]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  thu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANH: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build app và 3 app giả
+        run: |
+          bash ./gradlew --no-daemon :app:assembleDebug
+          mkdir -p gia
+          for g in com.VCB com.vietinbank.ipay com.mservice.momotransfer; do
+            GOI_GIA=$g bash ./gradlew --no-daemon :gia-lap:assembleDebug
+            cp kiem-thu/gia-lap/build/outputs/apk/debug/gia-lap-debug.apk "gia/$g.apk"
+          done
+
+      - name: Mở máy ảo
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$T/sdkmanager" "emulator" "platform-tools" "$ANH" > /dev/null
+          echo no | "$T/avdmanager" create avd -n thu -k "$ANH" -d pixel_7_pro
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd thu -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 20
+
+      - name: Chạy thử
+        run: python3 kiem-thu/may_ao.py
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: anh-may-ao
+          path: |
+            anh
+            emu.log
+          retention-days: 7
