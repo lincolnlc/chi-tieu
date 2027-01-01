@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 45
     env:
       ANH: system-images;android-36;google_apis;x86_64
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -35,21 +36,36 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           T="$ANDROID_HOME/cmdline-tools/latest/bin"
+          mkdir -p "$ANDROID_AVD_HOME"
           yes | "$T/sdkmanager" "emulator" "platform-tools" "$ANH" > /dev/null
           echo no | "$T/avdmanager" create avd -n thu -k "$ANH" -d pixel_7_pro
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd thu -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emu.log 2>&1 &
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 15; cat emu.log
+          pgrep -f qemu-system > /dev/null || { echo "::error::Máy ảo không chạy"; exit 1; }
+          timeout 480 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           sleep 20
 
       - name: Chạy thử
         run: python3 kiem-thu/may_ao.py
 
-      - uses: actions/upload-artifact@v7
+      - name: In ảnh và nhật ký
         if: always()
-        with:
-          name: anh-may-ao
-          path: |
-            anh
-            emu.log
-          retention-days: 7
+        run: |
+          tail -30 emu.log || true
+          [ -d anh ] || exit 0
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob("anh/*.png")):
+              try:
+                  i = Image.open(f).convert("RGB")
+              except Exception:
+                  continue
+              i.thumbnail((540, 1200))
+              b = io.BytesIO()
+              i.save(b, "WEBP", quality=60)
+              print("ANH64", f.split("/")[1][:-4], base64.b64encode(b.getvalue()).decode())
+          PY
+          echo "===== LOGCAT"; tail -c 30000 anh/logcat.txt || true
