@@ -31,6 +31,8 @@ public final class KiemTraJob extends JobService {
         long cuoi = kho.lanCuoi();
         int soNgay = kho.cauHinh().optInt("soNgayBao", 5);
         if (!coQuyen(this)) {
+            // Vừa cài, chưa cấp quyền lần nào thì màn hình chính đã hướng dẫn, không cần báo động
+            if (kho.giaTri("tung_co_quyen", "").isEmpty()) return false;
             ThongBao.baoDong(this, "App không còn đọc được thông báo", "Quyền đọc thông báo đã tắt. Chạm để bật lại.");
         } else {
             if (!DocThongBaoService.dangKetNoi) {

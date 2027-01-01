@@ -23,6 +23,7 @@ public final class DocThongBaoService extends NotificationListenerService {
         dangKetNoi = true;
         KiemTraJob.henLich(this);
         dangChay = this;
+        VIEC.execute(() -> KhoSqlite.lay(this).datGiaTri("tung_co_quyen", "1"));
         docLai();
         MainActivity.taiLai();
     }

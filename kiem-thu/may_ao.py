@@ -93,11 +93,15 @@ def chon_tep(ten):
         return print("không thấy tệp", ten)
     b = r[1]
     x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
-    for yy in (y - 300, y, y - 200):
-        sh(f"input tap {x} {yy}"); time.sleep(3)
-        if APP in sh("dumpsys activity activities | grep -m1 topResumedActivity"):
+    cach = [f"input swipe {x} {y} {x} {y} 90", f"input swipe {x} {y - 350} {x} {y - 350} 90", f"input touchscreen tap {x} {y}",
+            "input keyevent TAB ENTER", "input keyevent DPAD_DOWN ENTER", "input keyevent DPAD_DOWN DPAD_DOWN ENTER"]
+    for c in cach:
+        sh(c); time.sleep(3)
+        o = sh("dumpsys activity activities | grep -m1 topResumedActivity")
+        print("   chọn tệp:", c, "->", o.strip()[:110], flush=True)
+        if APP in o:
             return
-    anh("loi_chon_tep"); sh("input keyevent BACK")
+    anh("loi_" + ten); sh("input keyevent BACK")
 
 
 so = 100
@@ -135,6 +139,8 @@ print(adb("install", "-r", "app/build/outputs/apk/debug/app-debug.apk"))
 sh(f"pm grant {APP} android.permission.POST_NOTIFICATIONS")
 adb("logcat", "-c")
 sh(f"am start -W -n {APP}/.MainActivity")
+sh(f"cmd jobscheduler run -f {APP} 7"); time.sleep(3)
+dung("vừa cài chưa báo động sai", "0", str(sh("dumpsys notification --noredact").count("App không còn đọc được thông báo")))
 dung("mở app, chưa có quyền", True, bool(cho(lambda: tim("App chưa đọc được thông báo"), t=60)))
 anh("1_chua_quyen")
 bam("Mở quyền"); time.sleep(2); anh("2_trang_quyen")
@@ -231,6 +237,10 @@ sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2)
 bam("Tổng quan"); anh("11_tong_quan"); sh("input swipe 500 1700 500 500 300"); time.sleep(1); anh("12_the"); bam("Lịch sử"); anh("13_lich_su")
 sh("cmd uimode night yes"); time.sleep(3); sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(3); anh("14_toi")
 sh("input keyevent BACK"); time.sleep(2)
+
+sh(f"cmd notification disallow_listener {APP}/{APP}.DocThongBaoService"); time.sleep(3)
+sh(f"cmd jobscheduler run -f {APP} 7"); time.sleep(4)
+dung("mất quyền thì báo", True, "App không còn đọc được thông báo" in sh("dumpsys notification --noredact"))
 
 lg = adb("logcat", "-d")
 open("anh/logcat.txt", "w").write("\n".join(x for x in lg.splitlines() if re.search(r"chitieu|ChiTieu|AndroidRuntime|chromium|JobScheduler.*lincoln", x)))
