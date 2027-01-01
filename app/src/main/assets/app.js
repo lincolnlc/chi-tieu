@@ -106,8 +106,8 @@ function ve() {
   $('thanh').replaceChildren(nut('tong', 'Tổng quan'), nut('su', 'Lịch sử'),
     h('button', { onclick: () => moSua(null) }, 'Ghi tay'), nut('cai', 'Cài đặt'));
 }
-function moTam(...con) { $('tam').replaceChildren(...con.flat(9).filter(Boolean)); $('tam').hidden = $('nen-tam').hidden = false; $('tam').scrollTop = 0; }
-function dongTam() { $('tam').hidden = $('nen-tam').hidden = true; napLai(); }
+function moTam(...con) { $('tam').replaceChildren(...con.flat(9).filter(Boolean)); $('tam').hidden = $('nen-tam').hidden = false; $('trang').inert = $('thanh').inert = true; $('tam').scrollTop = 0; }
+function dongTam() { $('tam').hidden = $('nen-tam').hidden = true; $('trang').inert = $('thanh').inert = false; napLai(); }
 $('nen-tam').addEventListener('click', dongTam);
 
 /* ---------- tổng quan ---------- */
@@ -149,7 +149,7 @@ function veTong() {
     sot > 0 && h('div', { class: 'bao' }, h('strong', {}, `${sot} thông báo có thể chưa được ghi`),
       h('p', {}, 'App nhận được trong 7 ngày qua nhưng không đọc được nội dung.'), h('button', { class: 'lien', onclick: moNhatKy }, 'Xem nhật ký')),
     dau, k.daChi > 0 && dai,
-    h('div', { class: 'moc phu nho' }, h('span', {}, '1'), h('span', {}, `Đã chi ${tien(k.daChi)}` + (k.choXacNhan ? `, gồm ${tien(k.choXacNhan)} chờ xác nhận` : '')), h('span', {}, String(soNgay(thang)))),
+    k.daChi > 0 && h('div', { class: 'moc phu nho' }, h('span', {}, '1'), h('span', {}, `Đã chi ${tien(k.daChi)}` + (k.choXacNhan ? `, gồm ${tien(k.choXacNhan)} chờ xác nhận` : '')), h('span', {}, String(soNgay(thang)))),
     veCanXem(), veThe(k, thang)
   ];
 }

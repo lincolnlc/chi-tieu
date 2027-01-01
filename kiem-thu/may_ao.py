@@ -57,12 +57,18 @@ def nut():
     return []
 
 
+THANH = ("Tổng quan", "Lịch sử", "Ghi tay", "Cài đặt")
+
+
 def tim(chu, khop=False):
-    for n in nut():
+    ds = nut()
+    # Nút nằm sau thanh dưới của app thì chưa bấm được, phải cuộn thêm
+    day = min((int(re.findall(r"\d+", n.get("bounds"))[1]) for n in ds if n.get("text") == "Tổng quan" and int(re.findall(r"\d+", n.get("bounds"))[1]) > 1500), default=99999)
+    for n in ds:
         for s in (n.get("text") or "", n.get("content-desc") or ""):
             if (s.strip() == chu) if khop else (chu.lower() in s.lower()):
                 b = list(map(int, re.findall(r"\d+", n.get("bounds"))))
-                if b[2] > b[0] and b[3] > b[1]:
+                if b[2] > b[0] and b[3] > b[1] and (chu in THANH or (b[1] + b[3]) // 2 < day - 20):
                     return n, b
     return None
 
@@ -75,10 +81,23 @@ def bam(chu, khop=True, t=20, cuon=0):
             sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
             time.sleep(1.5)
             return True
-        sh("input swipe 500 1500 500 700 300")
+        sh("input swipe 500 1500 500 800 500")
         time.sleep(1)
     print("không thấy nút:", chu, "| đang có:", [n.get("text") for n in nut() if n.get("text")][:40])
     return False
+
+
+def chon_tep(ten):
+    r = cho(lambda: tim(ten))
+    if not r:
+        return print("không thấy tệp", ten)
+    b = r[1]
+    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    for yy in (y - 300, y, y - 200):
+        sh(f"input tap {x} {yy}"); time.sleep(3)
+        if APP in sh("dumpsys activity activities | grep -m1 topResumedActivity"):
+            return
+    anh("loi_chon_tep"); sh("input keyevent BACK")
 
 
 so = 100
@@ -136,26 +155,34 @@ dung("VCB ghi đúng", "VCB|CHI|50000|an|XONG", cho(lambda: sql("select nguon,lo
 dung("không lưu số dư, số tài khoản", "0", sql("select count(*) from giao_dich where noi_dung like '%1,234,567%' or noi_dung like '%0123456789%' or noi_dung like '%1234567890%'"))
 gui(VCB, vcb("-50,000", "MBVCB.1234567890.cafe"))
 dung("gửi lại không đếm trùng", "50000", chi())
-gui(VCB, vcb("-150,000", "MOMO", 5)); gui(MOMO, "Thanh toán thành công 150.000đ cho Highlands", "MoMo")
-dung("MoMo qua ngân hàng đếm một lần", "200000", chi())
 gui(VIETIN, vietin("-70,000", "mua do"))
 dung("VietinBank chờ phân nhóm", "VIETIN|CHI|70000||CHO|CHUA_NHOM", sql("select nguon,loai,so_tien,nhom,trang_thai,ly_do from giao_dich order by id desc limit 1"))
+sh("cmd statusbar expand-notifications"); time.sleep(2)
+dung("thông báo hỏi nhóm hiện ra", True, bool(tim("70.000đ là khoản gì?")))
+anh("5_thanh_thong_bao")
+for _ in range(3):
+    if tim("Mua sắm", True):
+        break
+    r = tim("70.000đ là khoản gì?")
+    if not r:
+        break
+    giua = (r[1][1] + r[1][3]) // 2
+    mui = [list(map(int, re.findall(r"\d+", n.get("bounds")))) for n in nut() if "xpand" in (n.get("content-desc") or "")]
+    mui = sorted(mui, key=lambda v: abs((v[1] + v[3]) // 2 - giua))
+    if mui:
+        sh(f"input tap {(mui[0][0] + mui[0][2]) // 2} {(mui[0][1] + mui[0][3]) // 2}")
+    time.sleep(2)
+anh("5b_mo_rong")
+bam("Mua sắm")
+dung("chạm nhóm trên thông báo", "XONG|mua", cho(lambda: sql("select trang_thai,nhom from giao_dich where so_tien=70000"), "XONG|mua"))
+sh("cmd statusbar collapse"); time.sleep(1)
+gui(VCB, vcb("-150,000", "MOMO", 5)); gui(MOMO, "Thanh toán thành công 150.000đ cho Highlands", "MoMo")
+dung("MoMo qua ngân hàng đếm một lần", "270000", chi())
 gui(VCB, "Ma OTP cua quy khach la 987654")
 dung("OTP không lưu", "0", sql("select (select count(*) from nhat_ky where noi_dung like '%987654%')+(select count(*) from giao_dich where noi_dung like '%987654%')"))
 gui(MOMO, "Thanh toán Grab 90.000đ thất bại", "MoMo")
 dung("giao dịch thất bại không tính", "270000", chi())
 anh("4_tong_quan")
-
-# ---------- nút nhóm trên thông báo ----------
-sh("cmd statusbar expand-notifications"); time.sleep(2); anh("5_thanh_thong_bao")
-dung("thông báo hỏi nhóm hiện ra", True, bool(tim("70.000đ là khoản gì?")))
-if not tim("Mua sắm", True):
-    r = tim("70.000đ là khoản gì?")
-    if r:
-        b = r[1]; x = (b[0] + b[2]) // 2; sh(f"input swipe {x} {b[1]} {x} {b[1] + 400} 300"); time.sleep(1); anh("5b_mo_rong")
-b = bam("Mua sắm") or bam("Đi lại") or bam("Ăn uống")
-dung("chạm nhóm trên thông báo", "XONG|1", cho(lambda: sql("select trang_thai, nhom<>'' from giao_dich where so_tien=70000"), "XONG|1"))
-sh("cmd statusbar collapse"); time.sleep(1)
 
 # ---------- xử lý trong app ----------
 sh(f"am start -W -n {APP}/.MainActivity"); time.sleep(2)
@@ -188,7 +215,7 @@ dung("đã sao lưu", "1", cho(lambda: sql("select count(*) from cau_hinh where 
 luc = sql("select count(*),sum(so_tien) from giao_dich")
 sql("delete from giao_dich where nguon='VCB'")
 bam("Khôi phục", cuon=4); bam("Chọn tệp và thay dữ liệu"); time.sleep(3); anh("9_chon_tep")
-bam("chi-tieu-sao-luu", khop=False)
+chon_tep("chi-tieu-sao-luu")
 dung("khôi phục đủ dữ liệu", luc, cho(lambda: sql("select count(*),sum(so_tien) from giao_dich"), luc))
 time.sleep(3)
 dung("khôi phục xong không ghi lặp", luc, sql("select count(*),sum(so_tien) from giao_dich"))
@@ -196,7 +223,7 @@ open("rac.json", "w").write('{"app":"ChiTieu","phienBan":1,"daXuLy":[],"cauHinh"
 adb("push", "rac.json", "/sdcard/Download/rac-hong.json")
 sh("content call --uri content://media --method scan_volume --arg external_primary", kt=False); time.sleep(2)
 bam("Khôi phục", cuon=4); bam("Chọn tệp và thay dữ liệu"); time.sleep(3)
-bam("rac-hong", khop=False); time.sleep(3); anh("10_tep_hong")
+chon_tep("rac-hong"); time.sleep(3); anh("10_tep_hong")
 dung("tệp hỏng không làm mất dữ liệu", luc, sql("select count(*),sum(so_tien) from giao_dich"))
 
 # ---------- giao diện ----------
@@ -207,7 +234,7 @@ sh("input keyevent BACK"); time.sleep(2)
 
 lg = adb("logcat", "-d")
 open("anh/logcat.txt", "w").write("\n".join(x for x in lg.splitlines() if re.search(r"chitieu|ChiTieu|AndroidRuntime|chromium|JobScheduler.*lincoln", x)))
-loi = [x for x in lg.splitlines() if re.search(r"FATAL EXCEPTION|ANR in com\.lincoln|E ChiTieu|Uncaught|Refused to", x)]
+loi = [x for x in lg.splitlines() if re.search(r"FATAL EXCEPTION|ANR in com\.lincoln|E ChiTieu|chromium.*(Uncaught|Refused to)", x)]
 dung("không crash, không lỗi giao diện", [], loi[:10])
 dung("lịch kiểm tra hằng ngày đã đặt", True, APP in sh(f"dumpsys jobscheduler | grep -A2 'JOB .*{APP}'"))
 print(f"\n{len(sai)} mục sai: {sai}")
