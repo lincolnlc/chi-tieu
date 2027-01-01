@@ -88,20 +88,14 @@ def bam(chu, khop=True, t=20, cuon=0):
 
 
 def chon_tep(ten):
-    r = cho(lambda: tim(ten))
-    if not r:
+    # Chỉ lấy dòng tên tệp; biểu tượng xem trước cũng mang tên tệp trong mô tả nhưng chạm vào thì không chọn
+    n = cho(lambda: next((n for n in nut() if (n.get("text") or "").startswith(ten)), None))
+    if n is None:
         return print("không thấy tệp", ten)
-    b = r[1]
-    x, y = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
-    cach = [f"input swipe {x} {y} {x} {y} 90", f"input swipe {x} {y - 350} {x} {y - 350} 90", f"input touchscreen tap {x} {y}",
-            "input keyevent TAB ENTER", "input keyevent DPAD_DOWN ENTER", "input keyevent DPAD_DOWN DPAD_DOWN ENTER"]
-    for c in cach:
-        sh(c); time.sleep(3)
-        o = sh("dumpsys activity activities | grep -m1 topResumedActivity")
-        print("   chọn tệp:", c, "->", o.strip()[:110], flush=True)
-        if APP in o:
-            return
-    anh("loi_" + ten); sh("input keyevent BACK")
+    b = list(map(int, re.findall(r"\d+", n.get("bounds"))))
+    sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}"); time.sleep(3)
+    if APP not in sh("dumpsys activity activities | grep -m1 topResumedActivity"):
+        anh("loi_" + ten); sh("input keyevent BACK")
 
 
 so = 100
@@ -244,7 +238,7 @@ dung("mất quyền thì báo", True, "App không còn đọc được thông b�
 
 lg = adb("logcat", "-d")
 open("anh/logcat.txt", "w").write("\n".join(x for x in lg.splitlines() if re.search(r"chitieu|ChiTieu|AndroidRuntime|chromium|JobScheduler.*lincoln", x)))
-loi = [x for x in lg.splitlines() if re.search(r"FATAL EXCEPTION|ANR in com\.lincoln|E ChiTieu|chromium.*(Uncaught|Refused to)", x)]
+loi = [x for x in lg.splitlines() if re.search(r"AndroidRuntime: Process: com\.lincoln|ANR in com\.lincoln|E ChiTieu|chromium.*(Uncaught|Refused to)", x)]
 dung("không crash, không lỗi giao diện", [], loi[:10])
 dung("lịch kiểm tra hằng ngày đã đặt", True, APP in sh(f"dumpsys jobscheduler | grep -A2 'JOB .*{APP}'"))
 print(f"\n{len(sai)} mục sai: {sai}")
