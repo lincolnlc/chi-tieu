@@ -57,3 +57,5 @@ java -cp kiem-thu/ra com.lincoln.chitieu.ChayThu
 ```
 
 Kết quả đúng là `67 đúng, 0 sai`.
+
+Thử cả app trên máy ảo Android: trên GitHub vào **Actions → Thử trên máy ảo → Run workflow**, hoặc đẩy lên nhánh `thu-may-ao`. Kết quả đúng là `0 mục sai`.
